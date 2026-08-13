@@ -3,7 +3,6 @@
 
 set(USER_APPLICATION_SOURCES
     ${CMAKE_SOURCE_DIR}/Core/Src/OLED.c
-    ${CMAKE_SOURCE_DIR}/Core/Src/SWI2C.c
     ${CMAKE_SOURCE_DIR}/Core/Src/MPU6050.c
 )
 

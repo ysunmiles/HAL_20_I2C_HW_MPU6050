@@ -25,9 +25,7 @@
 /* USER CODE BEGIN Includes */
 #include <stdint.h>
 #include "OLED.h"
-#include "SWI2C.h"
 #include "MPU6050.h"
-
 
 /* USER CODE END Includes */
 
@@ -97,13 +95,14 @@ int main(void)
   OLED_Init();
 
   OLED_ShowString(1, 1, "Device ID:");
+  OLED_ShowString(2, 1, "AccX:");
+  OLED_ShowString(3, 1, "AccY:");
+  OLED_ShowString(4, 1, "AccZ:");
+
   MPU6050_Init();
   uint8_t device_id = MPU6050_GetID();
   OLED_ShowHexNum(1, 12, device_id, 2);
   
-  OLED_ShowString(2, 1, "AccX:");
-  OLED_ShowString(3, 1, "AccY:");
-  OLED_ShowString(4, 1, "AccZ:");
   /* USER CODE END 2 */
 
   /* Infinite loop */

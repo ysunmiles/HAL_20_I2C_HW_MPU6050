@@ -1,98 +1,51 @@
-#include "SWI2C.h"
+#include "i2c.h"
 #include "MPU6050_Reg.h"
+#include "stm32f1xx_hal_def.h"
+#include "stm32f1xx_hal_i2c.h"
+#include <stdint.h>
 
 #define MPU6050_Addr 0b11010000
 
-/*·	@brief	将数据写入MPU6050指定寄存器
-*	@param	RegAddr: 寄存器地址
-*	@param	Dbyte: 待写入的数据
-*/
-void MPU6050_WriteReg(uint8_t RegAddr, uint8_t Byte)
-{
-	SWI2C_Start();
-	SWI2C_SendByte(MPU6050_Addr + 0);
-	SWI2C_ReceiveACK();
-	SWI2C_SendByte(RegAddr);
-	SWI2C_ReceiveACK();
-	SWI2C_SendByte(Byte);
-	SWI2C_ReceiveACK();
-	SWI2C_Stop();
-}
-
-/*·	@brief	读取MPU6050指定寄存器的数据
-*	@param	RegAddr: 寄存器地址
-*	@value	该寄存器的值
-*/
-uint8_t MPU6050_ReadReg(uint8_t RegAddr)
-{
-	uint8_t Byte;
-	
-	SWI2C_Start();
-	SWI2C_SendByte(MPU6050_Addr + 0);
-	SWI2C_ReceiveACK();
-	SWI2C_SendByte(RegAddr);
-	SWI2C_ReceiveACK();
-	
-	SWI2C_Start();
-	SWI2C_SendByte(MPU6050_Addr + 1);
-	SWI2C_ReceiveACK();
-	Byte = SWI2C_ReceiveByte();
-	SWI2C_SendACK(1);
-	SWI2C_Stop();
-	
-	return Byte;
-}
-
 uint8_t MPU6050_GetID(void)
 {
-	return MPU6050_ReadReg(WHO_AM_I);
+	uint8_t id;
+	HAL_I2C_Mem_Read(&hi2c2, MPU6050_Addr, WHO_AM_I, 1, &id, 1, HAL_MAX_DELAY);
+	return id;
 }
 
 void MPU6050_Init(void)
 {
-	SWI2C_Init();
-	
+	uint8_t value;
 	//具体配置内容参看寄存器映射手册
-	MPU6050_WriteReg(PWR_MGMT_1, 	0x00);
-	MPU6050_WriteReg(PWR_MGMT_2, 	0x00);
-	MPU6050_WriteReg(SMPLRT_DIV, 	0x10);
-	MPU6050_WriteReg(CONFIG, 		0b00000110);
-	MPU6050_WriteReg(GYRO_CONFIG, 	0b00000000);
-	MPU6050_WriteReg(ACCEL_CONFIG,	0b00000000);
+	value = 0x00; 
+	HAL_I2C_Mem_Write(&hi2c2, MPU6050_Addr, PWR_MGMT_1, 1, &value, 1, HAL_MAX_DELAY);
+	value = 0x00;
+	HAL_I2C_Mem_Write(&hi2c2, MPU6050_Addr, PWR_MGMT_2, 1, &value, 1, HAL_MAX_DELAY);
+	value = 0x10; 
+	HAL_I2C_Mem_Write(&hi2c2, MPU6050_Addr, SMPLRT_DIV, 1, &value, 1, HAL_MAX_DELAY);
+	value = 0x06; 
+	HAL_I2C_Mem_Write(&hi2c2, MPU6050_Addr, CONFIG, 1, &value, 1, HAL_MAX_DELAY);
+	value = 0x00; 
+	HAL_I2C_Mem_Write(&hi2c2, MPU6050_Addr, GYRO_CONFIG, 1, &value, 1, HAL_MAX_DELAY);
+	value = 0x00; 
+	HAL_I2C_Mem_Write(&hi2c2, MPU6050_Addr, ACCEL_CONFIG, 1, &value, 1, HAL_MAX_DELAY);
 }
 
 void MPU6050_GetData(int16_t *AccX,	int16_t *AccY,	int16_t *AccZ,
 					int16_t *GyroX,	int16_t *GyroY,	int16_t *GyroZ, int16_t *Temp)
 {
-	uint8_t DataH, DataL;
+	uint8_t data[14];  // 从 ACCEL_XOUT_H 开始连续读14字节
 	
-	DataH = MPU6050_ReadReg(ACCEL_XOUT_H);
-	DataL = MPU6050_ReadReg(ACCEL_XOUT_L);
-	*AccX = (DataH<<8)|DataL;
+	// 一次读取所有数据：加速度(6字节) + 温度(2字节) + 陀螺仪(6字节)
+	HAL_I2C_Mem_Read(&hi2c2, MPU6050_Addr, ACCEL_XOUT_H, 1, data, 14, HAL_MAX_DELAY);
 	
-	DataH = MPU6050_ReadReg(ACCEL_YOUT_H);
-	DataL = MPU6050_ReadReg(ACCEL_YOUT_L);
-	*AccY = (DataH<<8)|DataL;
-	
-	DataH = MPU6050_ReadReg(ACCEL_ZOUT_H);
-	DataL = MPU6050_ReadReg(ACCEL_ZOUT_L);
-	*AccZ = (DataH<<8)|DataL;
-
-	DataH = MPU6050_ReadReg(TEMP_OUT_H);
-	DataL = MPU6050_ReadReg(TEMP_OUT_L);
-	*Temp = (DataH<<8)|DataL;
-	
-	DataH = MPU6050_ReadReg(GYRO_XOUT_H);
-	DataL = MPU6050_ReadReg(GYRO_XOUT_L);
-	*GyroX = (DataH<<8)|DataL;
-
-	DataH = MPU6050_ReadReg(GYRO_YOUT_H);
-	DataL = MPU6050_ReadReg(GYRO_YOUT_L);
-	*GyroY = (DataH<<8)|DataL;
-	
-	DataH = MPU6050_ReadReg(GYRO_ZOUT_H);
-	DataL = MPU6050_ReadReg(GYRO_ZOUT_L);
-	*GyroZ = (DataH<<8)|DataL;
+	*AccX  = (data[0] << 8) | data[1];
+	*AccY  = (data[2] << 8) | data[3];
+	*AccZ  = (data[4] << 8) | data[5];
+	*Temp  = (data[6] << 8) | data[7];
+	*GyroX = (data[8] << 8) | data[9];
+	*GyroY = (data[10] << 8) | data[11];
+	*GyroZ = (data[12] << 8) | data[13];
 }
 
 
